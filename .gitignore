@@ -1,0 +1,22 @@
+# 대회 데이터(재배포 불가)와 외부 원본(노트북이 자동 다운로드)
+data/
+*.zip
+
+# 실험 산출물
+*.npy
+*.npz
+*.pkl
+catboost_info/
+final_submission.csv
+submissions/
+
+# Python / Jupyter
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+venv/
+.env
+
+# OS
+Thumbs.db
+.DS_Store
