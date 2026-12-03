@@ -1,5 +1,5 @@
-order,date,version,features,public_macro_f1,private_macro_f1,note
-1,,v1,대회 데이터만,0.75673,,
-2,,v2,대회 데이터만 (비고 피처 없음),0.75385,,
-3,2026-12-03,v3,+ 외부 과거 등급 (시행일 기준),0.90317,,가용일 점검 전 버전
-4,2026-12-03,v4 (최종),+ 외부 과거 등급 (가용일 기준),,,제출 후 기입
+order,version,features,cv_mean_3splits,public_macro_f1,private_macro_f1,selected,note
+1,v1,LightGBM + XGBoost (검증 fold early stopping),0.7497 (분할 42만),0.75673,,,
+2,v2,트리 수 고정 · 누수 처리 (외부 데이터 없음),0.747,0.75385,,,
+3,v3,+ 비고·반려 + 외부 과거 등급 (시행일 기준),0.894,0.90317,,,결과 확정일이 기준일 이후인 등급이 섞여 미선택
+4,v4 (최종),+ 비고·반려 + 외부 과거 등급 (가용일 기준),0.881,0.88838,,yes,노트북이 재현하는 제출

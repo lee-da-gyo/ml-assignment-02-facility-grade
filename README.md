@@ -6,7 +6,7 @@
 
 <sub><i>Facility grade classification · Macro F1 · LightGBM + XGBoost · 공공데이터 결합</i></sub>
 
-<sub><b>최종 제출</b>: 대회 데이터 + 공공데이터 과거 등급(가용일 기준) · 무작위 CV <b>0.881</b> · 시설물 그룹 CV <b>0.878</b> · Kaggle public (제출 후 기입)</sub>
+<sub><b>최종 제출</b>: 대회 데이터 + 공공데이터 과거 등급(가용일 기준) · 무작위 CV <b>0.881</b> · 시설물 그룹 CV <b>0.878</b> · Kaggle public <b>0.888</b></sub>
 
 <sub>대학원 머신러닝 수업 2차 과제 · Kaggle 비공개 대회 (개인) · 2026.12</sub>
 
@@ -15,6 +15,7 @@
 ![Python](https://img.shields.io/badge/Python-3-3776AB?style=flat-square&logo=python&logoColor=white)
 ![LightGBM](https://img.shields.io/badge/LightGBM-4.7-9ACD32?style=flat-square)
 ![XGBoost](https://img.shields.io/badge/XGBoost-3.4-EB5E28?style=flat-square)
+![Kaggle public](https://img.shields.io/badge/Kaggle%20public-0.888-20BEFF?style=flat-square)
 ![CV](https://img.shields.io/badge/Group%20CV%20Macro%20F1-0.878-20BEFF?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)
 
@@ -27,9 +28,9 @@
 | | |
 |:---|:---|
 | **문제** | 시설물별 과거 점검 이력(trans)과 기본 정보(master)로 다음 점검의 상태등급 A/B/C를 예측한다. 평가는 Macro F1이라 소수 등급 C(약 6.5%)의 성능이 점수를 크게 좌우한다 |
-| **결과** | **무작위 CV 0.881 ± 0.002 (분할 시드 3개), 시설물 그룹 CV 0.878 ± 0.002**. 대회 데이터만 쓴 모델(0.749)보다 +0.13 |
+| **결과** | **Kaggle public 0.888**, 무작위 CV 0.881 ± 0.002 (분할 시드 3개), 시설물 그룹 CV 0.878 ± 0.002. 대회 데이터만 쓴 제출(public 0.757)보다 +0.13 |
 | **핵심 기여** | ① 대회 데이터만으로는 약 0.75에서 막히는 것을 여러 시도로 확인했다 ② 공공데이터 「국토교통부_시설물 점검진단이력」의 과거 등급을 이력 내용 일치로 대회 ID에 매칭했다 (매칭률 99.9%) ③ 외부 등급의 **가용일**(결과가 확정·기록된 날)이 예측 기준일보다 앞선 행만 쓰도록 누수를 막고 `assert`로 검증했다 ④ 같은 외부 시설물이 train/fold에 갈라지는 누수를 시설물 그룹 CV로 점검했다 |
-| **배운 점** | 시행일만 기준으로 자른 첫 버전은 CV 0.894, Kaggle public 0.903이었다. 결과 기록일까지 따지는 엄격한 기준으로 바꾸자 0.881로 내려갔다. 점수가 더 낮아도 **실제 예측 시점에 알 수 있는 정보만 쓰는 버전**을 최종으로 골랐다 |
+| **배운 점** | 시행일만 기준으로 자른 첫 버전은 CV 0.894, Kaggle public 0.903이었다. 결과 기록일까지 따지는 엄격한 기준으로 바꾸자 0.881로 내려갔다. public이 0.888로 더 낮아도 **실제 예측 시점에 알 수 있는 정보만 쓰는 버전**을 최종 제출로 골랐다. CV와 public의 차이는 네 번의 제출 모두 0.01 이내였다 |
 | **바로 보기** | 📓 [재현 노트북](notebooks/facility_grade_reproduction.ipynb) · 📄 [노트북 PDF](reports/notebook.pdf) · 🏁 [Kaggle 제출 기록](reports/kaggle_submissions.csv) · 🧪 [실험 목록](experiments/README.md) |
 
 <br>
@@ -64,9 +65,9 @@
 
 | 버전 | 피처 수 | 무작위 CV (시드 42 / 123 / 2025) | 무작위 평균 ± 표준편차 | 시설물 그룹 CV | Kaggle public |
 |---|---:|---|---|---|---|
-| 대회 데이터만 | 252 | 0.753 / 0.743 / 0.751 | 0.749 ± 0.005 | 0.753 ± 0.003 | 0.757 (1차) |
+| 대회 데이터만 | 252 | 0.753 / 0.743 / 0.751 | 0.749 ± 0.005 | 0.753 ± 0.003 | 0.757 (1차) · 0.754 (2차) |
 | 외부 등급, 시행일 기준 | 278 | 0.896 / 0.896 / 0.890 | 0.894 ± 0.003 | 0.892 ± 0.002 | 0.903 (3차) |
-| **외부 등급, 가용일 기준 (최종)** | 278 | 0.880 / 0.883 / 0.879 | **0.881 ± 0.002** | **0.878 ± 0.002** | 제출 후 기입 |
+| **외부 등급, 가용일 기준 (최종)** | 278 | 0.880 / 0.883 / 0.879 | **0.881 ± 0.002** | **0.878 ± 0.002** | **0.888 (4차, 최종)** |
 
 - 참고 기준선: 외부 직전 등급을 그대로 예측값으로 쓰는 규칙은 Macro F1 0.824이다. 모델은 이 규칙보다 약 +0.06 높다.
 - 최종 모델의 등급별 F1 (분할 시드 42 OOF): A 0.908 · B 0.959 · **C 0.773**.
