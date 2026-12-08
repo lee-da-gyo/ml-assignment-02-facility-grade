@@ -171,6 +171,7 @@ pip install -r requirements.txt
    - Colab에서는 Google Drive의 `MyDrive/data/`를 데이터 폴더로 쓴다.
 3. `notebooks/`에 `final_submission.csv`(3차, 리더보드 반영)와 `submission_v4_avail.csv`(4차)가 생성된다.
    - 세 버전 비교(6-1장)는 오래 걸려 기본으로 꺼져 있다. 환경변수 `RUN_ABLATION=1`로 켠다.
+4. 재현 범위: 로컬(Windows)에서는 두 CSV가 실제 Kaggle 제출 파일과 3,115행 전부 일치한다. Colab(Linux)에서도 오류 없이 약 29분에 끝까지 실행되며, 피처와 LightGBM 결과는 같다. 다만 XGBoost의 OS·CPU별 부동소수점 차이로 테스트 예측이 몇 행 다를 수 있다 (Colab 확인: 4차 1행, 3차 OOF 0.8964 vs 0.8956).
 
 <br>
 
