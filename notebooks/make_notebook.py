@@ -12,12 +12,16 @@ md(r"""
 
 - **과제**: 시설물별 과거 점검·진단 이력(trans)으로 다음 점검의 상태등급(A/B/C)을 예측하는 다중분류
 - **평가지표**: Macro F1 (세 등급의 F1을 단순 평균 → 소수 등급 C의 성능이 점수에 크게 작용)
-- **재현 방법**: 이 노트북을 위에서부터 끝까지 실행하면 최종 제출 파일 `final_submission.csv`가 생성됩니다.
-  - 예상 출력 (분할 시드 42): LightGBM OOF 0.8803, XGBoost OOF 0.8770, 앙상블 OOF 0.8799 — 분할 시드 3개 반복 평균 0.881 ± 0.002, 시설물 그룹 분할 0.878 ± 0.002 (8장)
-  - 예상 실행 시간: Colab(2 CPU) 기준 약 15~20분 (외부 데이터 다운로드 포함)
+- **최종 결과**: Kaggle Private Macro F1 **0.914710 (14명 중 1위)**
+- **재현 방법**: 이 노트북을 위에서부터 끝까지 실행하면 제출 파일 두 개가 생성됩니다. 두 파일 모두 실제 Kaggle 제출 파일과 3,115행 전부 일치함을 확인했습니다.
+  - `final_submission.csv`: **최종 리더보드에 반영된 3차 제출** (외부 등급 시행일 기준, Private 0.914710 / Public 0.903169) → 7-1장
+  - `submission_v4_avail.csv`: **4차 제출** (외부 등급 가용일 기준, Private 0.900519 / Public 0.888384) → 5~7장에서 분석하는 대표 모델
+  - 예상 출력 (4차, 분할 시드 42): LightGBM OOF 0.8803, XGBoost OOF 0.8770, 앙상블 OOF 0.8799 — 분할 시드 3개 반복 평균 0.881 ± 0.002, 시설물 그룹 분할 0.878 ± 0.002 (8장). 3차의 앙상블 OOF는 0.8956입니다.
+  - 예상 실행 시간: Colab(2 CPU) 기준 약 30분 (두 제출 학습, 외부 데이터 다운로드 포함)
+- **최종 선택 경위**: 마감 전에 4차 하나만 최종으로 선택하려 했으나 선택 체크가 저장되지 않았습니다(0/2). 그래서 Kaggle 규칙대로 Public 상위 두 제출(3차·4차)이 자동 선택되었고, 둘 중 Private이 높은 **3차가 최종 점수**로 쓰였습니다. 4차만 반영되었더라도 Private 0.900519로 순위(1위)는 같습니다.
 - **외부 데이터 사용**: 공공데이터포털 「국토교통부_시설물 점검진단이력」(이용허락범위 제한 없음)에서 대회 데이터에 없는 `점검진단결과등급` 컬럼의 **기준일 이전 값만** 과거 등급 피처로 사용합니다.
   - 기준일 당일 이후의 원본 행(= 정답이 들어 있는 행)은 **사용하지 않으며**, 이를 `assert`로 검증합니다 (2-0, 4-5장).
-  - 외부 등급은 **결과가 확정·기록된 날(가용일)이 기준일보다 앞선 것만** 씁니다. 시행일만 기준으로 하면 결과가 기준일 이후에 작성된 등급이 섞이므로, 더 엄격한 가용일 기준을 최종으로 채택했습니다 (4-5장).
+  - 외부 등급은 **결과가 확정·기록된 날(가용일)이 기준일보다 앞선 것만** 씁니다. 시행일만 기준으로 하면 결과가 기준일 이후에 작성된 등급이 섞이므로, 더 엄격한 가용일 기준을 대표 모델(4차)로 삼았습니다. 시행일 기준(3차)은 리더보드 재현을 위해 7-1장에서 함께 학습합니다 (4-5장).
 
 ## 노트북 구성
 1. 환경 설정 (라이브러리 버전 고정)
@@ -26,7 +30,7 @@ md(r"""
 4. 피처 생성 — 1차 과제 피처 아이디어를 확장 + 점검이력비고 + 외부 과거 등급
 5. 모델 학습 — LightGBM + XGBoost, Stratified 5-Fold × 모델 시드 3개
 6. 검증 결과 — 분류 리포트, 혼동행렬, 피처 중요도
-7. 제출 파일 생성
+7. 제출 파일 생성 — 4차(가용일), 7-1. 최종 리더보드 제출(3차, 시행일) 재현
 8. 실험 기록 및 결론·한계
 """)
 
@@ -52,8 +56,12 @@ IN_COLAB = 'google.colab' in sys.modules or installed('google-colab') is not Non
 if mismatch and IN_COLAB:
     print('버전 고정 설치:', mismatch)
     subprocess.check_call([sys.executable, '-m', 'pip', 'install', '-q'] + [f'{p}=={v}' for p, v in mismatch.items()])
-    print('설치 완료 → 런타임을 재시작합니다. 재시작 후 처음부터 다시 실행하세요.')
-    import os; os.kill(os.getpid(), 9)
+    # Colab 기본 런타임은 numpy만 미리 불러와 둡니다. 바뀐 라이브러리를 아직 불러오지 않았다면 재시작 없이 바로 이어서 실행됩니다.
+    loaded = [p for p in mismatch if {'scikit-learn': 'sklearn'}.get(p, p) in sys.modules]
+    if loaded:
+        print('이미 불러온 라이브러리의 버전이 바뀌었습니다 → 런타임을 재시작합니다. 재시작 후 처음부터 다시 실행하세요:', loaded)
+        import os; os.kill(os.getpid(), 9)
+    print('설치 완료 (재시작 없이 계속 진행)')
 elif mismatch:
     print('경고: 다음 라이브러리 버전이 기준과 다릅니다(결과가 일부 달라질 수 있음):', {p: installed(p) for p in mismatch})
 else:
@@ -362,7 +370,7 @@ md(r"""
    - 시행일만 기준으로 하면 시행은 기준일 전이지만 결과 작성·종료가 기준일 당일 이후인 행이 섞입니다. 이런 행 때문에 직전 등급이 달라지는 시설물이 train 104곳, test 85곳 있었고, 가용일 기준에서는 이 행들을 빼고 그 이전 등급을 씁니다.
 3. **과거 등급 피처**: 직전 등급, 직전 2번째 등급, 최근 3·6건 평균/최대/최소, 등급별 비율, 등급별 마지막 발생 후 경과일, 등급 변화 횟수·추세, 마지막 등급 연속 횟수, 반기 점검·정밀점검의 마지막 등급
 4. **누수 검증**: 피처 계산에 쓴 모든 원본 행의 시행일과 가용일이 기준일보다 앞선다는 것을 `assert`로 확인합니다.
-5. **비교용**: 8장에서 같은 분할로 비교하기 위해, 시행일만 기준으로 한 버전(`ext_tr_start`)도 함께 계산해 둡니다. 최종 모델에는 쓰지 않습니다.
+5. **3차 제출 재현·비교용**: 시행일만 기준으로 한 버전(`ext_tr_start`)도 함께 계산합니다. 6-1장의 같은 분할 비교와 7-1장의 3차 제출(최종 리더보드 반영) 재현에 씁니다.
 """)
 code(r"""
 MATCH_KEY = ['점검진단종류', '점검시행일자', '점검종료일자', '작성일자', '점검시행기관명',
@@ -423,7 +431,7 @@ def grade_feats(rows, tdate):
 
 
 def ext_feats(m, t, mode='avail'):
-    # mode='avail': 가용일 < 기준일 (최종) / mode='start': 시행일 < 기준일 (비교용)
+    # mode='avail': 가용일 < 기준일 (4차, 대표 모델) / mode='start': 시행일 < 기준일 (3차, 리더보드 반영)
     mm = match_facility(m, t)
     rows = []
     for i, td in zip(m['ID'], pd.to_datetime(m['점검시행일자'])):
@@ -458,7 +466,7 @@ print('[직전 외부 등급(가용일 기준) × train 타깃] (행 비율)')
 display(pd.crosstab(ext_tr['xg_last'], train_master_df['target'], normalize='index').round(3))
 """)
 md(r"""
-**해석**: 직전 점검의 등급이 다음 등급과 대부분 같습니다. 그래도 등급이 바뀌는 경우가 있으므로, 직전 등급을 그대로 예측값으로 쓰는 규칙보다 기존 이력 피처와 함께 모델에 넣는 편이 더 정확합니다. 가용일 기준 최종 모델의 반복 CV는 0.881입니다 (8장).
+**해석**: 직전 점검의 등급이 다음 등급과 대부분 같습니다. 그래도 등급이 바뀌는 경우가 있으므로, 직전 등급을 그대로 예측값으로 쓰는 규칙보다 기존 이력 피처와 함께 모델에 넣는 편이 더 정확합니다. 가용일 기준 모델(4차)의 반복 CV는 0.881입니다 (8장).
 
 ## 4-6. 범주형 변환 및 학습 행렬
 """)
@@ -605,12 +613,12 @@ md(r"""
 ## 6-1. 같은 분할에서 세 버전 비교 (외부 데이터 효과와 시점 기준의 영향)
 아래 세 피처 행렬을 **같은 fold 분할**(분할 시드 42·123·2025)로 학습해 비교합니다. 모델·하이퍼파라미터는 5장과 같습니다.
 1. 대회 데이터만 (외부 등급 피처 제거)
-2. 외부 등급 — 시행일 기준 (비교용)
-3. 외부 등급 — 가용일 기준 (**최종**)
+2. 외부 등급 — 시행일 기준 (3차, 최종 리더보드 반영)
+3. 외부 등급 — 가용일 기준 (4차, **대표 모델**)
 
 무작위 Stratified 5-Fold와 함께, **매칭된 원본 시설물 단위로 묶은 StratifiedGroupKFold**도 계산합니다. 같은 원본 시설물로 매칭된 ID(이력이 같은 쌍둥이 등)가 학습·검증에 나뉘어 들어가 점수가 부풀려지는지 확인하기 위해서입니다.
 
-> 이 비교는 모델 180개 × 2를 학습하므로 시간이 오래 걸립니다(로컬 16코어 약 13분, Colab은 1시간 이상). 기본값은 `RUN_ABLATION = False`이며, 환경변수 `RUN_ABLATION=1`로 실행했을 때의 출력이 이 노트북에 저장되어 있습니다. 최종 제출 파일 생성에는 영향이 없습니다.
+> 이 비교는 모델 180개 × 2를 학습하므로 시간이 오래 걸립니다(로컬 16코어 약 13분, Colab은 1시간 이상). 기본값은 `RUN_ABLATION = False`이며, 환경변수 `RUN_ABLATION=1`로 실행했을 때의 출력이 이 노트북에 저장되어 있습니다. 제출 파일 생성에는 영향이 없습니다.
 """)
 code(r"""
 from sklearn.model_selection import StratifiedGroupKFold
@@ -618,8 +626,8 @@ RUN_ABLATION = os.environ.get('RUN_ABLATION', '0') == '1'
 
 xg_cols = [c for c in X.columns if c.startswith('xg_')]
 VARIANTS = {'대회 데이터만': X.drop(columns=xg_cols),
-            '외부 등급 (시행일 기준)': X.assign(**{c: ext_tr_start[c].values for c in xg_cols}),
-            '외부 등급 (가용일 기준, 최종)': X}
+            '외부 등급 (시행일 기준, 3차)': X.assign(**{c: ext_tr_start[c].values for c in xg_cols}),
+            '외부 등급 (가용일 기준, 4차)': X}
 groups = mm_tr.loc[train_master_df['ID'], 'fac'].fillna(pd.Series(train_master_df['ID'].values,
                                                                    index=train_master_df['ID'])).values
 
@@ -658,23 +666,60 @@ else:
 md(r"""
 **해석**
 - 외부 등급을 넣으면 0.75 → 0.88 수준으로 오릅니다. 점수 향상의 거의 전부가 과거 등급 정보에서 나옵니다.
-- 시행일 기준(0.894)보다 가용일 기준(0.881)이 약 0.013 낮습니다. 즉 **시행일 기준 점수의 일부는 기준일 이후에 작성된 등급에서 나왔을 수 있으므로**, 예측 시점에 알 수 있었던 정보만 쓰는 가용일 기준을 최종으로 택했습니다.
+- 시행일 기준(0.894)보다 가용일 기준(0.881)이 약 0.013 낮습니다. 즉 **시행일 기준 점수의 일부는 기준일 이후에 작성된 등급에서 나왔을 수 있으므로**, 예측 시점에 알 수 있었던 정보만 쓰는 가용일 기준을 대표 모델로 택했습니다. Kaggle Private에서도 시행일 기준(3차)이 0.014 높았습니다 (0.9147 vs 0.9005).
 - 시설물 그룹 분할 점수가 무작위 분할과 거의 같아서(차이 0.003 이내), 같은 원본 시설물이 학습·검증에 나뉘어 생기는 점수 부풀림은 크지 않습니다.
 """)
 
-md("# 7. 제출 파일 생성")
+md(r"""
+# 7. 제출 파일 생성
+## 7-0. 4차 제출 (가용일 기준, 대표 모델) → `submission_v4_avail.csv`
+5~6장에서 학습·분석한 모델의 테스트 예측입니다. Kaggle 4차 제출(Private 0.900519, Public 0.888384)과 같은 파일입니다.
+""")
 code(r"""
 submit = test_master_df[['ID']].copy()
 submit['target'] = np.array(LABELS)[pred_ens.argmax(1)]
 
 assert len(submit) == len(test_master_df) and submit['ID'].is_unique and submit['target'].isin(LABELS).all()
-submit.to_csv('final_submission.csv', index=False, lineterminator='\n')     # OS와 무관하게 LF로 저장
+submit.to_csv('submission_v4_avail.csv', index=False, lineterminator='\n')     # OS와 무관하게 LF로 저장
 if DATA_PATH.startswith('/content/drive'):
-    submit.to_csv(f'{DATA_PATH}final_submission.csv', index=False, lineterminator='\n')   # Colab 세션 종료 대비
+    submit.to_csv(f'{DATA_PATH}submission_v4_avail.csv', index=False, lineterminator='\n')   # Colab 세션 종료 대비
 
 print(submit.shape)
 print(submit['target'].value_counts(normalize=True).reindex(LABELS).round(4))
 submit.head()
+""")
+
+md(r"""
+## 7-1. 최종 리더보드 제출 (3차, 시행일 기준) 재현 → `final_submission.csv`
+Kaggle 최종 리더보드(Private 0.914710, 1위)에 반영된 것은 3차 제출입니다 (경위는 맨 위 개요와 8-2장).
+3차는 외부 과거 등급을 **시행일 < 기준일** 기준으로 거른 버전입니다. 그래서 외부 등급 피처(`xg_` 열)만 4-5장의 `ext_tr_start` / `ext_te_start` 값으로 바꾸고, 나머지 피처·모델·하이퍼파라미터·분할·시드는 5장과 똑같이 학습합니다.
+""")
+code(r"""
+xg_cols = [c for c in X.columns if c.startswith('xg_')]
+X_avail, X_test_avail = X, X_test
+X = X_avail.assign(**{c: ext_tr_start[c].values for c in xg_cols})          # fit_one이 쓰는 학습 행렬을 3차용으로 교체
+X_test = X_test_avail.assign(**{c: ext_te_start[c].values for c in xg_cols})
+results_v3 = Parallel(n_jobs=min(15, os.cpu_count() or 1))(delayed(fit_one)(*j) for j in jobs)
+X, X_test = X_avail, X_test_avail                                            # 4차 행렬로 되돌림
+
+oof_v3 = {k: np.zeros((len(X), 3)) for k in ['lgb', 'xgb']}
+pred_v3 = {k: np.zeros((len(X_test), 3)) for k in ['lgb', 'xgb']}
+for kind, va_idx, p_va, p_te, _ in results_v3:
+    oof_v3[kind][va_idx] += p_va / len(MODEL_SEEDS)
+    pred_v3[kind] += p_te / (len(MODEL_SEEDS) * N_FOLDS)
+oof_ens_v3 = W_LGB * oof_v3['lgb'] + (1 - W_LGB) * oof_v3['xgb']
+pred_ens_v3 = W_LGB * pred_v3['lgb'] + (1 - W_LGB) * pred_v3['xgb']
+print(f'3차(시행일 기준) Ensemble OOF Macro F1: {f1_score(y, oof_ens_v3.argmax(1), average="macro"):.4f}')
+
+submit_v3 = test_master_df[['ID']].copy()
+submit_v3['target'] = np.array(LABELS)[pred_ens_v3.argmax(1)]
+assert len(submit_v3) == len(test_master_df) and submit_v3['ID'].is_unique and submit_v3['target'].isin(LABELS).all()
+submit_v3.to_csv('final_submission.csv', index=False, lineterminator='\n')
+if DATA_PATH.startswith('/content/drive'):
+    submit_v3.to_csv(f'{DATA_PATH}final_submission.csv', index=False, lineterminator='\n')
+
+print('3차와 4차의 예측이 다른 행:', int((submit_v3['target'] != submit['target']).sum()))
+print(submit_v3['target'].value_counts().reindex(LABELS).to_dict())
 """)
 
 # ---------------------------------------------------------------- 8. 실험 기록 / 결론
@@ -705,8 +750,8 @@ fold·분할 간 표준편차가 0.005~0.007이므로, 모델 선택에서는 **
 | **트리 개수 고정 600 / 700 (최종)** | **0.742** | **0.742** | **0.747 ± 0.007** |
 | 트리 개수 고정 900 / 1000 | 0.740 | 0.745 | 0.746 ± 0.007 |
 | 600 / 700 + 점검이력비고·반려 피처 | 0.744 | 0.744 | 0.749 ± 0.005 |
-| 600 / 700 + 비고·반려 + 외부 과거 등급 (시행일 기준, 비교용) | 0.892 | 0.892 | 0.894 ± 0.003 |
-| **600 / 700 + 비고·반려 + 외부 과거 등급 (가용일 기준, 최종)** | **0.881** | **0.878** | **0.881 ± 0.002** |
+| 600 / 700 + 비고·반려 + 외부 과거 등급 (시행일 기준, 3차 리더보드 반영) | 0.892 | 0.892 | 0.894 ± 0.003 |
+| **600 / 700 + 비고·반려 + 외부 과거 등급 (가용일 기준, 4차 대표 모델)** | **0.881** | **0.878** | **0.881 ± 0.002** |
 
 시설물 그룹 분할(매칭된 원본 시설물 단위 StratifiedGroupKFold, 분할 시드 3개) 결과도 같은 순서로 0.753 / 0.892 / **0.878**로, 무작위 분할과 거의 같았습니다 (6-1장).
 
@@ -718,14 +763,15 @@ fold·분할 간 표준편차가 0.005~0.007이므로, 모델 선택에서는 **
 - 앙상블은 개별 모델보다 평균 +0.005 높고 분할 간 편차도 비슷하거나 작아, 사전에 정한 대로 0.5:0.5를 유지했습니다.
 
 ### Kaggle 제출 기록
-| 제출 | 내용 | CV (분할 3개 평균) | Public |
-|---|---|---|---|
-| 1차 | LightGBM + XGBoost, 검증 fold early stopping | 0.7497 (분할 42, 낙관적) | 0.75673 |
-| 2차 | 트리 수 고정·누수 처리 (외부 데이터 없음) | 0.747 | 0.75385 |
-| 3차 | + 비고·반려 + 외부 과거 등급 (시행일 기준) | 0.894 | 0.90317 |
-| **4차 (최종, 이 노트북)** | + 비고·반려 + 외부 과거 등급 (**가용일 기준**) | **0.881** | **0.88838** |
+| 제출 | 내용 | CV (분할 3개 평균) | Public | Private (최종) |
+|---|---|---|---|---|
+| 1차 | LightGBM + XGBoost, 검증 fold early stopping | 0.7497 (분할 42, 낙관적) | 0.75673 | 0.78020 |
+| 2차 | 트리 수 고정·누수 처리 (외부 데이터 없음) | 0.747 | 0.75385 | 0.77917 |
+| **3차 (최종 리더보드 반영, 7-1장)** | + 비고·반려 + 외부 과거 등급 (시행일 기준) | 0.894 | 0.90317 | **0.91471 (1위)** |
+| **4차 (대표 모델, 5~7장)** | + 비고·반려 + 외부 과거 등급 (**가용일 기준**) | **0.881** | 0.88838 | 0.90052 |
 
-1~4차 제출 모두 CV와 Public 점수의 차이가 0.01 이내라서, 검증 방식이 테스트 성능을 잘 예측했습니다. 3차는 시점 기준이 덜 엄격했기 때문에, 이 노트북은 가용일 기준인 4차 제출을 재현합니다.
+- CV와 Public의 차이는 네 제출 모두 0.01 이내였습니다. Private(테스트의 약 70%)은 네 제출 모두 CV보다 0.02~0.03 높았지만, 제출 간 순서(3차 > 4차 > 1차 > 2차)는 CV·Public·Private에서 같았습니다.
+- 최종 선택 체크가 저장되지 않아 Kaggle이 Public 상위 두 제출(3차·4차)을 자동 선택했고, Private이 높은 3차가 최종 점수가 되었습니다. 그래서 이 노트북은 두 제출을 모두 재현합니다 (7장, 7-1장).
 
 ## 8-3. 시도했지만 채택하지 않은 실험
 | 실험 | 결과 | 판단 |
@@ -742,7 +788,8 @@ fold·분할 간 표준편차가 0.005~0.007이므로, 모델 선택에서는 **
 | ExtraTrees·변형 LightGBM 추가 앙상블 | 0.7449 ~ 0.7463 | 미채택 |
 
 # 9. 결론 및 한계
-- **성능**: Baseline(CV 0.661) → 대회 데이터만 쓴 v2 0.747 → 외부 과거 등급(가용일 기준)을 더한 최종 **0.881** (분할 시드 3개 평균; 시설물 그룹 분할 0.878).
+- **최종 순위**: Kaggle Private **0.914710, 14명 중 1위** (3차 제출, 시행일 기준). 더 엄격한 가용일 기준의 4차도 Private 0.900519로, 단독으로 반영되었어도 같은 1위입니다.
+- **성능**: Baseline(CV 0.661) → 대회 데이터만 쓴 v2 0.747 → 외부 과거 등급(가용일 기준)을 더한 4차 **0.881** (분할 시드 3개 평균; 시설물 그룹 분할 0.878).
   - 대회 데이터만으로는 0.75 근처에서 여러 실험이 모두 정체했습니다. 놓친 C 시설물 상당수는 직전까지 '대체로 양호'·긴급보수도 A로만 기록되어 이력에 신호가 없었습니다. 가장 큰 개선은 모델이 아니라 **누락된 핵심 정보(과거 등급)를 찾아 넣는 것**에서 나왔습니다.
   - 외부 데이터는 결과가 기준일 전에 확정·기록된 행(가용일 < 기준일)만 사용했고, 기준일 당일 행(정답과 98.7% 일치)은 쓰지 않았음을 assert로 확인했습니다.
   - Public 리더보드는 테스트 일부만으로 계산되어 변동이 크므로, 모델 선택은 리더보드가 아닌 반복 CV로 했습니다.

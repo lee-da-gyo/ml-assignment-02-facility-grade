@@ -8,6 +8,7 @@ data/
 *.pkl
 catboost_info/
 final_submission.csv
+submission_*.csv
 submissions/
 
 # Python / Jupyter

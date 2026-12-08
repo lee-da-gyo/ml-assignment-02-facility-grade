@@ -6,7 +6,7 @@
 
 <sub><i>Facility grade classification · Macro F1 · LightGBM + XGBoost · 공공데이터 결합</i></sub>
 
-<sub><b>최종 제출</b>: 대회 데이터 + 공공데이터 과거 등급(가용일 기준) · 무작위 CV <b>0.881</b> · 시설물 그룹 CV <b>0.878</b> · Kaggle public <b>0.888</b></sub>
+<sub>🏆 <b>Kaggle Private 0.9147 · 14명 중 1위</b> (3차, 외부 등급 시행일 기준)<br><b>대표 모델</b>: 외부 등급 가용일 기준 (4차) · Private 0.9005 · 무작위 CV 0.881 · 시설물 그룹 CV 0.878</sub>
 
 <sub>대학원 머신러닝 수업 2차 과제 · Kaggle 비공개 대회 (개인) · 2026.12</sub>
 
@@ -15,7 +15,8 @@
 ![Python](https://img.shields.io/badge/Python-3-3776AB?style=flat-square&logo=python&logoColor=white)
 ![LightGBM](https://img.shields.io/badge/LightGBM-4.7-9ACD32?style=flat-square)
 ![XGBoost](https://img.shields.io/badge/XGBoost-3.4-EB5E28?style=flat-square)
-![Kaggle public](https://img.shields.io/badge/Kaggle%20public-0.888-20BEFF?style=flat-square)
+![Rank](https://img.shields.io/badge/Kaggle-1st%20%2F%2014-FFD700?style=flat-square)
+![Kaggle private](https://img.shields.io/badge/Kaggle%20private-0.915-20BEFF?style=flat-square)
 ![CV](https://img.shields.io/badge/Group%20CV%20Macro%20F1-0.878-20BEFF?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)
 
@@ -28,9 +29,9 @@
 | | |
 |:---|:---|
 | **문제** | 시설물별 과거 점검 이력(trans)과 기본 정보(master)로 다음 점검의 상태등급 A/B/C를 예측한다. 평가는 Macro F1이라 소수 등급 C(약 6.5%)의 성능이 점수를 크게 좌우한다 |
-| **결과** | **Kaggle public 0.888**, 무작위 CV 0.881 ± 0.002 (분할 시드 3개), 시설물 그룹 CV 0.878 ± 0.002. 대회 데이터만 쓴 제출(public 0.757)보다 +0.13 |
+| **결과** | **Kaggle Private 0.9147, 14명 중 1위** (2위 0.822). 더 엄격한 가용일 기준의 대표 모델(4차)도 Private 0.9005로 같은 1위 수준이다. 대회 데이터만 쓴 제출(Private 0.780)보다 +0.13 |
 | **핵심 기여** | ① 대회 데이터만으로는 약 0.75에서 막히는 것을 여러 시도로 확인했다 ② 공공데이터 「국토교통부_시설물 점검진단이력」의 과거 등급을 이력 내용 일치로 대회 ID에 매칭했다 (매칭률 99.9%) ③ 외부 등급의 **가용일**(결과가 확정·기록된 날)이 예측 기준일보다 앞선 행만 쓰도록 누수를 막고 `assert`로 검증했다 ④ 같은 외부 시설물이 train/fold에 갈라지는 누수를 시설물 그룹 CV로 점검했다 |
-| **배운 점** | 시행일만 기준으로 자른 첫 버전은 CV 0.894, Kaggle public 0.903이었다. 결과 기록일까지 따지는 엄격한 기준으로 바꾸자 0.881로 내려갔다. public이 0.888로 더 낮아도 **실제 예측 시점에 알 수 있는 정보만 쓰는 버전**을 최종 제출로 골랐다. CV와 public의 차이는 네 번의 제출 모두 0.01 이내였다 |
+| **배운 점** | 시행일만 기준으로 자른 첫 버전은 CV 0.894, Kaggle public 0.903이었다. 결과 기록일까지 따지는 엄격한 기준으로 바꾸자 0.881로 내려갔다. 점수가 더 낮아도 **실제 예측 시점에 알 수 있는 정보만 쓰는 버전**을 대표 모델로 삼았다. 다만 마감 때 최종 선택 체크가 저장되지 않아 Kaggle이 3차·4차를 자동 선택했고, Private이 높은 3차가 최종 점수가 되었다. 그래서 노트북이 두 제출을 모두 재현하도록 했다. 제출 간 순위는 CV·Public·Private에서 같았다 |
 | **바로 보기** | 📓 [재현 노트북](notebooks/facility_grade_reproduction.ipynb) · 📄 [노트북 PDF](reports/notebook.pdf) · 🏁 [Kaggle 제출 기록](reports/kaggle_submissions.csv) · 🧪 [실험 목록](experiments/README.md) |
 
 <br>
@@ -63,11 +64,11 @@
 
 세 버전을 **같은 분할**에서 비교했다 (노트북 6-1장).
 
-| 버전 | 피처 수 | 무작위 CV (시드 42 / 123 / 2025) | 무작위 평균 ± 표준편차 | 시설물 그룹 CV | Kaggle public |
+| 버전 | 피처 수 | 무작위 CV (시드 42 / 123 / 2025) | 무작위 평균 ± 표준편차 | 시설물 그룹 CV | Kaggle Public / Private |
 |---|---:|---|---|---|---|
-| 대회 데이터만 | 252 | 0.753 / 0.743 / 0.751 | 0.749 ± 0.005 | 0.753 ± 0.003 | 0.757 (1차) · 0.754 (2차) |
-| 외부 등급, 시행일 기준 | 278 | 0.896 / 0.896 / 0.890 | 0.894 ± 0.003 | 0.892 ± 0.002 | 0.903 (3차) |
-| **외부 등급, 가용일 기준 (최종)** | 278 | 0.880 / 0.883 / 0.879 | **0.881 ± 0.002** | **0.878 ± 0.002** | **0.888 (4차, 최종)** |
+| 대회 데이터만 | 252 | 0.753 / 0.743 / 0.751 | 0.749 ± 0.005 | 0.753 ± 0.003 | 0.757 / 0.780 (1차) |
+| 외부 등급, 시행일 기준 (3차, 리더보드 반영) | 278 | 0.896 / 0.896 / 0.890 | 0.894 ± 0.003 | 0.892 ± 0.002 | 0.903 / **0.9147** |
+| **외부 등급, 가용일 기준 (4차, 대표 모델)** | 278 | 0.880 / 0.883 / 0.879 | **0.881 ± 0.002** | **0.878 ± 0.002** | 0.888 / 0.9005 |
 
 - 참고 기준선: 외부 직전 등급을 그대로 예측값으로 쓰는 규칙은 Macro F1 0.824이다. 모델은 이 규칙보다 약 +0.06 높다.
 - 최종 모델의 등급별 F1 (분할 시드 42 OOF): A 0.908 · B 0.959 · **C 0.773**.
@@ -90,7 +91,9 @@ master + trans ──► ID 단위 이력 집계 피처 (최근 k건·1/3/5년 �
 ```
 
 - 재현성: 모델마다 `n_jobs=1`로 두고 fold를 joblib으로 병렬 처리했다. 라이브러리 버전을 고정했고 CSV를 LF 줄바꿈으로 저장했다.
-- 노트북을 처음부터 끝까지 실행하면 나오는 CSV는 최종 제출 파일과 같다.
+- 노트북을 처음부터 끝까지 실행하면 CSV 두 개가 나오고, 각각 실제 Kaggle 제출 파일과 3,115행 모두 같다.
+  - `final_submission.csv`: 3차 (리더보드 반영, Private 0.9147)
+  - `submission_v4_avail.csv`: 4차 (대표 모델, Private 0.9005)
 
 <br>
 
@@ -166,7 +169,7 @@ pip install -r requirements.txt
 2. `notebooks/facility_grade_reproduction.ipynb`를 처음부터 끝까지 실행한다.
    - 외부 원본(`data/external/fms_raw.csv`, 약 75MB)이 없으면 노트북이 건설CALS에서 자동으로 내려받는다.
    - Colab에서는 Google Drive의 `MyDrive/data/`를 데이터 폴더로 쓴다.
-3. `notebooks/final_submission.csv`가 생성된다.
+3. `notebooks/`에 `final_submission.csv`(3차, 리더보드 반영)와 `submission_v4_avail.csv`(4차)가 생성된다.
    - 세 버전 비교(6-1장)는 오래 걸려 기본으로 꺼져 있다. 환경변수 `RUN_ABLATION=1`로 켠다.
 
 <br>
